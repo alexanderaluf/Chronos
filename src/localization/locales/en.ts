@@ -238,7 +238,7 @@ export const en = {
     row: {
       night: "Night",
       overtime: "Overtime {{hours}}",
-      restDay: "Rest day",
+      restDay: "Shabat Clock",
       holiday: "Holiday {{hours}}",
       break: "Break {{minutes}} min",
       bonus: "Bonus {{amount}}",

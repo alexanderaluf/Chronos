@@ -236,7 +236,7 @@ export const he: Translation = {
     row: {
       night: "לילה",
       overtime: "נוספות {{hours}}",
-      restDay: "יום מנוחה",
+      restDay: "שעות שבת",
       holiday: "חג {{hours}}",
       break: "הפסקה {{minutes}} דק׳",
       bonus: "בונוס {{amount}}",

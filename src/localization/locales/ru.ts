@@ -236,7 +236,7 @@ export const ru: Translation = {
     row: {
       night: "Ночь",
       overtime: "Сверхурочно {{hours}}",
-      restDay: "Выходной",
+      restDay: "Часы шаббата",
       holiday: "Праздник {{hours}}",
       break: "Перерыв {{minutes}} мин",
       bonus: "Бонус {{amount}}",

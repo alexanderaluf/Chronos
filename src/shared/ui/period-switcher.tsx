@@ -19,7 +19,7 @@ export function PeriodSwitcher({ label, onPrevious, onNext, onReset }: PeriodSwi
       <Pressable
         accessibilityLabel={t("common.previousMonth")}
         accessibilityRole="button"
-        className="size-10 items-center justify-center rounded-full active:opacity-70"
+        className="size-10 items-center justify-center rounded-full bg-default active:opacity-70"
         hitSlop={6}
         onPress={onPrevious}
       >
@@ -31,7 +31,7 @@ export function PeriodSwitcher({ label, onPrevious, onNext, onReset }: PeriodSwi
       <Pressable
         accessibilityLabel={t("common.nextMonth")}
         accessibilityRole="button"
-        className="size-10 items-center justify-center rounded-full active:opacity-70"
+        className="size-10 items-center justify-center rounded-full bg-default active:opacity-70"
         hitSlop={6}
         onPress={onNext}
       >
