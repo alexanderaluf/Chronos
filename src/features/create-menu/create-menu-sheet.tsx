@@ -5,6 +5,7 @@ import { Pressable, View } from "react-native";
 
 import { useShiftTemplates } from "@/data/hooks/queries";
 import { formatMinuteOfDay } from "@/domain/time/time";
+import { useClockInOut } from "@/features/shifts/hooks/use-clock-in-out";
 import { Text } from "@/shared/ui/app-text";
 import { FilledIcon, type FilledIconName } from "@/shared/ui/filled-icon";
 import { AppBottomSheet } from "@/shared/ui/overlay/app-bottom-sheet";
@@ -45,12 +46,19 @@ function MenuButton({
 export function CreateMenuSheet({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const { t } = useTranslation();
   const templates = useShiftTemplates();
+  const clock = useClockInOut();
   const [showTemplates, setShowTemplates] = useState(false);
   const pending = useRef<Href | null>(null);
+  const pendingClockIn = useRef(false);
   const templateList = templates.data ?? [];
 
   function go(href: Href) {
     pending.current = href;
+    onClose();
+  }
+
+  function startClockIn() {
+    pendingClockIn.current = true;
     onClose();
   }
 
@@ -60,6 +68,11 @@ export function CreateMenuSheet({ isOpen, onClose }: { isOpen: boolean; onClose:
       onClose={onClose}
       onDismissed={() => {
         setShowTemplates(false);
+        if (pendingClockIn.current) {
+          pendingClockIn.current = false;
+          void clock.toggle();
+          return;
+        }
         const href = pending.current;
         pending.current = null;
         if (href) router.push(href);
@@ -70,6 +83,9 @@ export function CreateMenuSheet({ isOpen, onClose }: { isOpen: boolean; onClose:
           {t("createMenu.title")}
         </Text>
         <MenuButton emphasis hint={t("createMenu.newShiftHint")} icon="edit-calendar" label={t("createMenu.newShift")} onPress={() => go("/shifts/new")} />
+        {!clock.isClockedIn ? (
+          <MenuButton hint={t("home.startHint")} icon="play" label={t("home.clockIn")} onPress={startClockIn} />
+        ) : null}
         <MenuButton
           hint={templateList.length ? t("createMenu.fixedShiftPick") : t("createMenu.fixedShiftCreate")}
           icon="repeat"

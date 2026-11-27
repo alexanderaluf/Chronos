@@ -37,6 +37,9 @@ export function InputCard({
   trailing,
   action,
   multiline,
+  icon,
+  autoFocus,
+  selectTextOnFocus,
 }: {
   label: string;
   value: string;
@@ -47,15 +50,19 @@ export function InputCard({
   trailing?: ReactNode;
   action?: ReactNode;
   multiline?: boolean;
+  icon?: FilledIconName;
+  autoFocus?: boolean;
+  selectTextOnFocus?: boolean;
 }) {
   return (
     <View className={`justify-center gap-1 rounded-2xl bg-surface px-4 ${multiline ? "py-3" : "min-h-20 py-2"}`}>
       <View className="flex-row flex-wrap items-center justify-between gap-2">
-        <View className="min-w-0 flex-1"><CardLabel label={label} /></View>
+        <View className="min-w-0 flex-1"><CardLabel icon={icon} label={label} /></View>
         {action}
       </View>
       <View className="gap-2">
         <EditableInput
+          autoFocus={autoFocus}
           label={label}
           numeric={keyboardType === "decimal-pad" || keyboardType === "number-pad"}
           containerClassName="w-full"
@@ -63,6 +70,7 @@ export function InputCard({
           keyboardType={keyboardType}
           multiline={multiline}
           placeholder={placeholder}
+          selectTextOnFocus={selectTextOnFocus}
           trailing={trailing}
           style={{ textAlignVertical: multiline ? "top" : "center" }}
           value={value}

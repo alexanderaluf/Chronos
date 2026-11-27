@@ -15,6 +15,7 @@ import { ScreenHeader } from "../controls/screen-header";
 import { FilledIcon, type FilledIconName } from "../filled-icon";
 import { AppAlert } from "../overlay/app-alert";
 import { BottomSafeAreaGradient, TopSafeAreaGradient } from "../safe-area-gradients";
+import { useScreenSize } from "../use-screen-size";
 import { RevealOnFocusProvider, useFocusScroll } from "./form-scroll";
 
 const HEADER_HEIGHT = 56;
@@ -33,6 +34,8 @@ export type SecondaryAction = {
 
 type FormScreenProps = PropsWithChildren<{
   title: string;
+  /** Optional compact element on the end side of the header (e.g. active job pill). */
+  headerRight?: ReactNode;
   /** Primary action in the bottom dock. Return normally to close; return `false` to stay (e.g. cancelled); throw to show the error and stay. */
   onSave?: () => Promise<unknown> | void;
   saveLabel?: string;
@@ -57,6 +60,7 @@ type FormScreenProps = PropsWithChildren<{
  */
 export function FormScreen({
   title,
+  headerRight,
   onSave,
   saveLabel,
   saveIcon = "save",
@@ -72,6 +76,8 @@ export function FormScreen({
   const { direction } = useAppLocalization();
   const insets = useSafeAreaInsets();
   const theme = useAppThemeColors();
+  const { size } = useScreenSize();
+  const isCompact = size === "small";
   const primaryLabel = saveLabel ?? t("common.save");
   const blurTarget = useRef<ViewInstance | null>(null);
   const [saving, setSaving] = useState(false);
@@ -106,7 +112,7 @@ export function FormScreen({
                   ref={scrollRef}
                   {...focusScroll.scrollProps}
                   automaticallyAdjustKeyboardInsets
-                  contentContainerClassName="gap-5 px-5"
+                  contentContainerClassName={isCompact ? "gap-4 px-4" : "gap-5 px-5"}
                   contentContainerStyle={{
                     paddingTop: topSpace,
                     paddingBottom: (onSave ? ACTION_DOCK_SPACE + ACTION_DOCK_BOTTOM_GAP : 40) + insets.bottom,
@@ -125,8 +131,8 @@ export function FormScreen({
             </BlurTargetView>
 
             <TopSafeAreaGradient />
-            <View style={[styles.header, { top: insets.top }]}>
-              <ScreenHeader disabled={saving} title={title} />
+            <View style={[styles.header, { top: insets.top, left: isCompact ? 12 : 16, right: isCompact ? 12 : 16 }]}>
+              <ScreenHeader disabled={saving} right={headerRight} title={title} />
             </View>
             {topControl ? (
               <View style={[styles.topControl, { top: insets.top + HEADER_HEIGHT + 8 }]}>{topControl}</View>
