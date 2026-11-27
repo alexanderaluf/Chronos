@@ -11,6 +11,11 @@ export function localizedMonthLabel(date: Date, language: AppLanguage, short = f
   return short ? month : t("dates.monthYear", { month, year: date.getFullYear() });
 }
 
+/** Full weekday name: "Friday". */
+export function localizedWeekday(date: Date, language: AppLanguage): string {
+  return i18n.getFixedT(language)("dates.weekdays", { returnObjects: true })[date.getDay()];
+}
+
 export function localizedDayLabel(date: Date, language: AppLanguage): string {
   const t = i18n.getFixedT(language);
   return t("dates.dayLabel", {

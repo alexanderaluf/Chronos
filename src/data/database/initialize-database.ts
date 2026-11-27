@@ -1,3 +1,4 @@
+import { isRunningInExpoGo } from "expo";
 import { Directory, File, Paths } from "expo-file-system";
 import type { SQLiteDatabase } from "expo-sqlite";
 
@@ -54,8 +55,7 @@ export async function initializeDatabase(database: SQLiteDatabase): Promise<void
   await database.execAsync("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
 
   const pending = MIGRATIONS.filter((migration) => migration.version > version);
-  if (pending.length === 0) return;
-  if (version > 0) await saveRecoveryCopy(database, version);
+  if (pending.length > 0 && version > 0) await saveRecoveryCopy(database, version);
 
   for (const migration of pending) {
     await database.withExclusiveTransactionAsync(async (transaction) => {
@@ -63,5 +63,12 @@ export async function initializeDatabase(database: SQLiteDatabase): Promise<void
       // Bumped inside the same transaction: the version only moves if the migration succeeded.
       await transaction.execAsync(`PRAGMA user_version = ${migration.version}`);
     });
+  }
+
+  // Demo data, Expo Go only. `__DEV__` is false in production builds, so Metro
+  // removes this branch and never bundles the demo module.
+  if (__DEV__ && isRunningInExpoGo()) {
+    const { seedExpoGoDemoData } = await import("../demo/seed-expo-go-demo");
+    await seedExpoGoDemoData(database);
   }
 }

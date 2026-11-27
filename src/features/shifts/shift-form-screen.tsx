@@ -12,9 +12,13 @@ import { createShift, deleteShift, updateShift } from "@/data/repositories/shift
 import type { AppSettings, Job, Shift, ShiftTemplate } from "@/domain/entities";
 import { calculatePayForShift } from "@/domain/pay/period-summary";
 import { normalizeSalaryAgreement } from "@/domain/pay/salary-agreement";
+import { BreakPicker } from "./components/break-picker";
+import { FixedShiftPicker } from "./components/fixed-shift-picker";
+import { MoreOptionsSection } from "./components/more-options-section";
+import { ShiftEarningsCard } from "./components/shift-earnings-card";
 import { ShiftPayBreakdown } from "./components/shift-pay-breakdown";
+import { ShiftTimeCard } from "./components/shift-time-card";
 import {
-  formatMinuteOfDay,
   fromIso,
   fromLocalDateKey,
   minuteOfDay,
@@ -22,18 +26,17 @@ import {
   startOfLocalDay,
   type LocalDateKey,
 } from "@/domain/time/time";
-import { formatDate, formatHours, formatMoney, getDeviceTimeZone } from "@/shared/lib/format";
+import { formatHours, formatMoney, getDeviceTimeZone } from "@/shared/lib/format";
 import { Text } from "@/shared/ui/app-text";
-import { FilledIcon } from "@/shared/ui/filled-icon";
-import { CardAction, CardRow, InputCard, PickerCard, ToggleCard } from "@/shared/ui/form/cards";
+import { CardAction, InputCard, ToggleCard } from "@/shared/ui/form/cards";
+import { ChipGroup, ChoiceChip } from "@/shared/ui/form/choice-chip";
 import { ColorPicker } from "@/shared/ui/form/color-picker";
-import { minuteToReferenceDate } from "@/shared/ui/form/date-time-field";
 import { FormScreen } from "@/shared/ui/form/form-screen";
 import { inputToMinor, inputToWholeNumber, minorToInput, required } from "@/shared/ui/form/input-format";
-import { SelectionSection } from "@/shared/ui/form/selection-section";
 import { AppAlert } from "@/shared/ui/overlay/app-alert";
 import { i18n } from "@/localization/i18n";
 import { LoadingScreen, QueryGate } from "@/shared/ui/query-gate";
+import { useScreenSize } from "@/shared/ui/use-screen-size";
 
 type FormValues = {
   day: Date;
@@ -80,7 +83,7 @@ function GlobalValueCard({
   const { t } = useTranslation();
   if (custom === null) {
     return (
-      <View className="min-h-20 flex-1 justify-center gap-1 rounded-2xl bg-surface px-4 py-2">
+      <View className="min-h-20 justify-center gap-1 rounded-2xl bg-surface px-4 py-2">
         <Text className="font-manrope-medium text-xs text-muted" numberOfLines={1}>
           {label}
         </Text>
@@ -93,7 +96,7 @@ function GlobalValueCard({
     );
   }
   return (
-    <View className="flex-1">
+    <View>
       <InputCard
         keyboardType="decimal-pad"
         label={t("shift.thisShift", { label })}
@@ -121,11 +124,10 @@ function ShiftForm({
   const database = useSQLiteContext();
   const templates = useShiftTemplates();
   const [values, setValues] = useState(initial);
-  const [templatesOpen, setTemplatesOpen] = useState(!existing && !initial.templateId);
+  const { size } = useScreenSize();
   const set = <K extends keyof FormValues>(key: K, value: FormValues[K]) =>
     setValues((current) => ({ ...current, [key]: value }));
 
-  const endsNextDay = !values.isRunning && values.endMinute <= values.startMinute;
   const isHourly = job.payType === "hourly";
   const agreement = normalizeSalaryAgreement(existing ? existing.salaryAgreement : job.payRules.salaryAgreement);
   const previewRange = shiftRangeFromClockTimes(values.day, roundMinute(values.startMinute, settings.roundingMinutes), roundMinute(values.endMinute, settings.roundingMinutes));
@@ -232,7 +234,6 @@ function ShiftForm({
       color: template.color,
       label: template.name,
     }));
-    setTemplatesOpen(false);
   }
 
   function confirmDelete() {
@@ -250,15 +251,10 @@ function ShiftForm({
     ]);
   }
 
-  const templateOptions = (templates.data ?? []).filter((template) => template.jobId === job.id).map((template) => ({
-    id: template.id,
-    name: template.name,
-    color: template.color,
-    detail:
-      template.startMinute !== null && template.endMinute !== null
-        ? `${formatMinuteOfDay(template.startMinute)} – ${formatMinuteOfDay(template.endMinute)}`
-        : t("templates.variableHours"),
-  }));
+  const jobTemplates = (templates.data ?? []).filter((template) => template.jobId === job.id);
+  const totalMinutes = Math.max(0, Math.round((previewRange.end.getTime() - previewRange.start.getTime()) / 60_000));
+  const hasOptionalValues =
+    values.label.trim() !== "" || values.note.trim() !== "" || values.customHourlyRate !== null || values.customBonus !== null;
 
   return (
     <FormScreen
@@ -267,64 +263,27 @@ function ShiftForm({
       title={existing ? t("shift.editTitle") : t("shift.newTitle")}
       onSave={save}
     >
-      <View className="gap-2">
-        <SelectionSection
-          addLabel={t("shift.newFixedShift")}
-          expanded={templatesOpen}
-          icon="repeat"
-          layout="grid"
-          optional
-          options={templateOptions}
-          placeholder={t("shift.fixedShiftPlaceholder")}
+      {/* 1. One tap from a fixed shift (only when the job has some). */}
+      {jobTemplates.length > 0 ? (
+        <FixedShiftPicker
           selectedId={values.templateId}
-          title={t("shift.fixedShift")}
+          templates={jobTemplates}
           onAdd={() => router.push("/settings/templates/new")}
-          onSelect={(id) => applyTemplate(templates.data?.find((template) => template.id === id && template.jobId === job.id))}
-          onToggle={() => setTemplatesOpen((open) => !open)}
+          onSelect={applyTemplate}
         />
-        <Text className="px-1 text-xs leading-5 text-muted">{t("templates.selectionHint")}</Text>
-      </View>
-      <InputCard
-        label={t("shift.name")}
-        placeholder={t("shift.namePlaceholder")}
-        value={values.label}
-        onChangeText={(text) => set("label", text)}
+      ) : null}
+
+      {/* 2. When: day, start and end. */}
+      <ShiftTimeCard
+        day={values.day}
+        endMinute={values.endMinute}
+        isRunning={values.isRunning}
+        startMinute={values.startMinute}
+        totalMinutes={totalMinutes}
+        onDayChange={(day) => set("day", day)}
+        onEndChange={(minute) => set("endMinute", minute)}
+        onStartChange={(minute) => set("startMinute", minute)}
       />
-
-      <PickerCard
-        display={formatDate(values.day)}
-        label={t("shift.date")}
-        mode="date"
-        value={values.day}
-        onChange={(date) => set("day", startOfLocalDay(date))}
-      />
-
-      <CardRow>
-        <PickerCard
-          display={formatMinuteOfDay(values.startMinute)}
-          icon="play"
-          label={t("shift.start")}
-          mode="time"
-          value={minuteToReferenceDate(values.startMinute)}
-          onChange={(date) => set("startMinute", minuteOfDay(date))}
-        />
-        {values.isRunning ? (
-          <View className="min-h-20 flex-1 justify-center rounded-2xl bg-accent/12 px-4">
-            <Text className="font-manrope-semibold text-base text-accent">{t("shift.stillOnShift")}</Text>
-          </View>
-        ) : (
-          <PickerCard
-            display={formatMinuteOfDay(values.endMinute)}
-            footnote={endsNextDay ? t("shift.nextDay") : undefined}
-            icon="stop"
-            label={t("shift.end")}
-            mode="time"
-            value={minuteToReferenceDate(values.endMinute)}
-            onChange={(date) => set("endMinute", minuteOfDay(date))}
-          />
-        )}
-      </CardRow>
-
       {existing && !existing.endAt ? (
         <ToggleCard
           description={t("shift.stillOnShiftHint")}
@@ -335,79 +294,90 @@ function ShiftForm({
         />
       ) : null}
 
+      {/* 3. Break and tips. */}
+      <BreakPicker isUnpaid={job.payRules.unpaidBreaks} value={values.breakMinutes} onChange={(text) => set("breakMinutes", text)} />
       <InputCard
-        keyboardType="number-pad"
-        label={job.payRules.unpaidBreaks ? t("shift.breakUnpaid") : t("shift.breakPaid")}
-        trailing={<Text className="font-sans text-base text-muted">{t("units.minutesSuffix")}</Text>}
-        value={values.breakMinutes}
-        onChangeText={(text) => set("breakMinutes", text)}
+        keyboardType="decimal-pad"
+        label={t("shift.tips")}
+        trailing={<Text className="font-sans text-base text-muted">{currencySymbol(job.currencyCode)}</Text>}
+        value={values.tips}
+        onChangeText={(text) => set("tips", text)}
       />
 
-      <View className="gap-3">
-        <Text className="px-1 font-manrope-bold text-lg text-foreground">{t("shift.pay")}</Text>
-        <CardRow>
-          {isHourly ? (
-            <GlobalValueCard
-              currency={job.currencyCode}
-              custom={values.customHourlyRate}
-              globalValue={job.hourlyRate}
-              label={t("shift.baseHourlyRate")}
-              onCustomChange={(value) => set("customHourlyRate", value)}
-            />
-          ) : null}
-          <GlobalValueCard
-            currency={job.currencyCode}
-            custom={values.customBonus}
-            globalValue={job.defaultShiftBonus}
-            label={t("shift.bonus")}
-            onCustomChange={(value) => set("customBonus", value)}
-          />
-        </CardRow>
-        {estimate ? <ShiftPayBreakdown pay={estimate} agreement={agreement} currency={job.currencyCode} isHourly={isHourly} hasUnpaidBreak={job.payRules.unpaidBreaks && Number(values.breakMinutes) > 0} /> : null}
-        <InputCard
-          keyboardType="decimal-pad"
-          label={t("shift.tips")}
-          trailing={<Text className="font-sans text-base text-muted">{currencySymbol(job.currencyCode)}</Text>}
-          value={values.tips}
-          onChangeText={(text) => set("tips", text)}
-        />
-        {estimate ? (
-          <View className="flex-row items-center gap-3 rounded-2xl bg-surface-secondary p-4">
-            <FilledIcon name="calculate" size={22} tone="accent" />
-            <View className="min-w-0 flex-1">
-              <Text className="font-manrope-semibold text-base text-foreground">
-                {t("shift.estimated", { amount: formatMoney(estimate.total, job.currencyCode) })}
-              </Text>
-              <Text className="font-sans text-sm text-muted">
-                {t("shift.worked", { hours: formatHours(estimate.workedMinutes) })}
-                {estimate.overtimeMinutes > 0 ? t("shift.overtimeSuffix", { hours: formatHours(estimate.overtimeMinutes) }) : ""}
-                {estimate.isNightShift ? t("shift.nightSuffix") : ""}
-                {estimate.isRestDay ? t("shift.restDaySuffix") : ""}
-              </Text>
-            </View>
-          </View>
-        ) : null}
-      </View>
-
-      <Text className="px-1 text-xs leading-5 text-muted">{t("shift.automaticRatesHint")}</Text>
+      {/* 4. What it pays, live. */}
+      <ShiftEarningsCard
+        currency={job.currencyCode}
+        details={
+          <>
+            {estimate ? (
+              <ShiftPayBreakdown
+                agreement={agreement}
+                currency={job.currencyCode}
+                hasUnpaidBreak={job.payRules.unpaidBreaks && Number(values.breakMinutes) > 0}
+                isHourly={isHourly}
+                pay={estimate}
+              />
+            ) : null}
+            <Text className="px-1 text-xs leading-5 text-muted">{t("shift.automaticRatesHint")}</Text>
+          </>
+        }
+        isRunning={values.isRunning}
+        pay={estimate}
+      />
       {existing?.isHoliday ? <Text className="px-1 text-xs leading-5 text-muted">{t("shift.legacyHolidayOverride")}</Text> : null}
       <HolidayPayNotice status={holidays.data?.status ?? (holidays.error ? "unavailable" : undefined)} />
       {!values.isRunning && holidayPay.enabled && !holidays.data && !holidays.error ? <Text className="px-1 text-xs text-muted">{t("holidayPay.loading")}</Text> : null}
 
-      <View className="gap-3">
-        <Text className="px-1 font-manrope-bold text-lg text-foreground">{t("shift.color")}</Text>
-        <View className="rounded-2xl bg-surface py-1">
-          <ColorPicker value={values.color} onChange={(color) => set("color", color)} />
+      {/* 5. Everything optional, folded away. */}
+      <MoreOptionsSection initiallyOpen={Boolean(existing) && hasOptionalValues}>
+        <InputCard label={t("shift.name")} placeholder={t("shift.namePlaceholder")} value={values.label} onChangeText={(text) => set("label", text)} />
+        <View className="gap-3">
+          <Text className="px-1 font-manrope-bold text-base text-foreground">{t("shift.payForShift")}</Text>
+          <View className={size === "small" ? "gap-3" : "flex-row gap-3"}>
+            {isHourly ? (
+              <View className={size === "small" ? undefined : "flex-1"}>
+              <GlobalValueCard
+                currency={job.currencyCode}
+                custom={values.customHourlyRate}
+                globalValue={job.hourlyRate}
+                label={t("shift.baseHourlyRate")}
+                onCustomChange={(value) => set("customHourlyRate", value)}
+              />
+              </View>
+            ) : null}
+            <View className={size === "small" ? undefined : "flex-1"}>
+            <GlobalValueCard
+              currency={job.currencyCode}
+              custom={values.customBonus}
+              globalValue={job.defaultShiftBonus}
+              label={t("shift.bonus")}
+              onCustomChange={(value) => set("customBonus", value)}
+            />
+            </View>
+          </View>
         </View>
-      </View>
-
-      <InputCard
-        label={t("shift.notes")}
-        multiline
-        placeholder={t("shift.notesPlaceholder")}
-        value={values.note}
-        onChangeText={(text) => set("note", text)}
-      />
+        <View className="gap-3">
+          <Text className="px-1 font-manrope-bold text-base text-foreground">{t("shift.color")}</Text>
+          <View className="rounded-2xl bg-surface py-1">
+            <ColorPicker value={values.color} onChange={(color) => set("color", color)} />
+          </View>
+        </View>
+        <InputCard
+          label={t("shift.notes")}
+          multiline
+          placeholder={t("shift.notesPlaceholder")}
+          value={values.note}
+          onChangeText={(text) => set("note", text)}
+        />
+        {jobTemplates.length === 0 ? (
+          <View className="gap-3">
+            <Text className="px-1 text-xs leading-5 text-muted">{t("shift.fixedShiftsPromo")}</Text>
+            <ChipGroup>
+              <ChoiceChip icon="add" label={t("shift.newFixedShift")} tone="add" onPress={() => router.push("/settings/templates/new")} />
+            </ChipGroup>
+          </View>
+        ) : null}
+      </MoreOptionsSection>
     </FormScreen>
   );
 }

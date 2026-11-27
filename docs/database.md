@@ -51,6 +51,14 @@ Units: every `*_minor` column is an integer in agorot/cents. Every `*_bp` value 
 
 Migrations must never read constants that change later. Migration 1 keeps an inline copy of exactly what it originally inserted.
 
+## Demo data (Expo Go only)
+
+In Expo Go, a fresh database (onboarding not done, no shifts) is filled with demo data after the migrations. The data has two profiles ("Café Aroma" and "Evening bar") and about two months of shifts, paid days, one-off items, fixed shifts and next week's plan. Names are in the device language and dates are relative to today. `src/data/demo/demo-data.ts` writes everything through the repositories, and `data.test.ts` covers it.
+
+- It is loaded only from the `if (__DEV__ && isRunningInExpoGo())` branch in `initialize-database.ts`, through a dynamic import. Production builds compile `__DEV__` to `false`, so Metro drops the branch and the demo module is never bundled. Development builds and production builds never seed.
+- Never import `src/data/demo/` from anywhere else, or it ships to production.
+- Existing data is never touched. To see the demo again, clear Expo Go's storage for the app (or reinstall Expo Go).
+
 ## Reading and writing
 
 - **Only repositories write SQL** (`src/data/repositories/*`). Each one maps snake_case rows to the `domain/entities.ts` types.

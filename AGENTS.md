@@ -73,7 +73,7 @@ Three kinds of UI, three rules. This overrides the skills: the `expo-ui` "use @e
    - grouped sections (`FormSection`, `rounded-[28px]`).
 
    The native stack header is never shown: `headerShown: false` in the root layout. For a new design element, port it from Plutus first.
-2. **Date and time pickers:** native on **both** platforms: a SwiftUI popover on iOS, the Material dialog on Android. Always use `DateTimePickerOverlay` through `PickerCard`, `DateField` or `TimeField`. This is the **only** native UI Android may use.
+2. **Date and time pickers:** native on **both** platforms: a SwiftUI popover on iOS, the Material dialog on Android. Always use `DateTimePickerOverlay` through `PickerCard`, `DateField`, `TimeField`, or `PickerPressable` (for a custom look, such as the big times in the shift editor). This is the **only** native UI Android may use.
 3. **Other system components** (bottom sheets, alerts, switches, spinners, menus): **iOS native, Android custom**.
    - **iOS** uses the native component in a `*.ios.tsx` file.
    - **Android** gets a version **built from scratch** in the default `*.tsx` file, using React Native primitives, Reanimated and Gesture Handler. Do not use HeroUI for this replacement.
@@ -104,12 +104,14 @@ React Native primitives (`View`, `Text`, `TextInput`, `ScrollView`, `FlatList`, 
 | Header | `ScreenHeader` | Plutus header (custom) | Same |
 | Segmented control | `GlassSegmentedControl` / `SegmentedField` | Plutus glass pill (custom) | Same |
 | Main inputs | `InputCard`, `PickerCard`, `ToggleCard`, `SelectionSection` | Plutus cards (custom) | Same |
-| Date / time | `PickerCard`, `DateField`, `TimeField` → `DateTimePickerOverlay` | **Native** SwiftUI popover | **Native** Material dialog |
+| Quick choices | `ChoiceChip` in a `ChipGroup` (`shared/ui/form/choice-chip`) | Plutus chips (custom), wrap on narrow phones | Same |
+| Date / time | `PickerCard`, `DateField`, `TimeField`, `PickerPressable` → `DateTimePickerOverlay` | **Native** SwiftUI popover | **Native** Material dialog |
 | Bottom sheet | `AppBottomSheet` (`shared/ui/overlay`) | Native SwiftUI sheet (Liquid Glass) | Custom: drag, backdrop, back button |
 | Alert / confirm | `AppAlert.alert(...)` | Native `Alert` | Custom dialog (`AppAlertHost`) |
 | Switch | `AppSwitch` (`shared/ui/controls`) | Native SwiftUI toggle | Custom animated toggle |
 | Loading spinner | `AppSpinner` | Native `ActivityIndicator` | Custom rotating ring |
 
+- **Phones only, every size.** Chronos has no tablet or web layout. Use `useScreenSize()` (`shared/ui/use-screen-size`: `small` / `medium` / `large`) to scale big type and to stack side-by-side cards on small phones. Let chip rows wrap, and cap `maxFontSizeMultiplier` on oversized digits.
 - Never call `Alert.alert` directly. Use `AppAlert.alert` (same arguments).
 - Android overlays render through `Portal` (`shared/ui/overlay/portal.tsx`), mounted in the root layout. Portal content does not see contexts between the root and where it is written, so use the global `router`, not navigation hooks, inside it.
 - Every Android overlay must close with the system back button (`BackHandler`) and support Reduce Motion (`ReduceMotion.System`).

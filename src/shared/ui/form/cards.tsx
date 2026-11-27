@@ -1,13 +1,12 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Keyboard, Pressable, View, type KeyboardTypeOptions } from "react-native";
-import { useTranslation } from "react-i18next";
 
 import { useAppLocalization } from "@/localization/localization-provider";
 
 import { EditableInput } from "./editable-input";
+import { PickerPressable } from "./picker-pressable";
 import { Text } from "../app-text";
 import { AppSwitch } from "../controls/app-switch";
-import { DateTimePickerOverlay } from "../controls/date-time-picker-overlay";
 import { FilledIcon, type FilledIconName } from "../filled-icon";
 
 /**
@@ -97,37 +96,24 @@ export function PickerCard({
   /** Small text under the value, e.g. "Next day". */
   footnote?: string;
 }) {
-  const { t } = useTranslation();
   const { isRTL } = useAppLocalization();
-  const [open, setOpen] = useState(false);
   return (
-    <Pressable
-      accessibilityHint={t("common.change", { field: label })}
-      accessibilityLabel={`${label}: ${display}`}
-      accessibilityRole="button"
+    <PickerPressable
+      accessibilityValue={display}
       className="min-h-20 flex-1 justify-center gap-1 rounded-2xl bg-surface px-4 py-2"
-      style={({ pressed }) => ({ opacity: pressed ? 0.68 : 1 })}
-      onPress={() => {
-        Keyboard.dismiss();
-        setOpen(true);
-      }}
+      label={label}
+      maximumDate={maximumDate}
+      minimumDate={minimumDate}
+      mode={mode}
+      value={value}
+      onChange={onChange}
     >
       <CardLabel icon={icon ?? (mode === "date" ? "calendar" : "clock")} label={label} />
       <Text className="font-manrope-semibold text-base text-foreground" numberOfLines={1} style={{ fontVariant: ["tabular-nums"], ...(mode === "time" ? { direction: "ltr" as const, writingDirection: "ltr" as const, textAlign: isRTL ? "left" as const : "right" as const } : {}) }}>
         {display}
       </Text>
       {footnote ? <Text className="font-sans text-xs text-accent">{footnote}</Text> : null}
-      <DateTimePickerOverlay
-        isPresented={open}
-        maximumDate={maximumDate}
-        minimumDate={minimumDate}
-        mode={mode}
-        title={label}
-        value={value}
-        onChange={onChange}
-        onDismiss={() => setOpen(false)}
-      />
-    </Pressable>
+    </PickerPressable>
   );
 }
 

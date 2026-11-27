@@ -29,6 +29,7 @@ import { createTestDatabase, migrateTestDatabase } from "./testing/node-sqlite-d
 import { LATEST_DATABASE_VERSION } from "./database/migrations";
 import { createProfile, deleteProfile, listProfiles, selectProfile, updateProfile } from "./repositories/profiles-repository";
 import { createAdjustment, listAdjustmentsForPeriod } from "./repositories/adjustments-repository";
+import { isDatabaseEmpty, seedDemoData } from "./demo/demo-data";
 
 const local = (y: number, m: number, d: number, h = 0, min = 0) => new Date(y, m - 1, d, h, min);
 
@@ -628,5 +629,41 @@ describe("weekly Shabbat settings", () => {
     const reverted = await loadPeriodReport(db, "2026-10");
     assert.equal(reverted.shifts.find(item => item.shift.id === shift.id)?.pay.total, 24000);
     assert.equal(reverted.shifts.find(item => item.shift.id === shift.id)?.shift.hourlyRate, 6000);
+  });
+});
+
+describe("Expo Go demo data", () => {
+  it("fills a fresh database with two profiles and priced history, and only once", async () => {
+    const db = await createTestDatabase();
+    assert.equal(await isDatabaseEmpty(db), true);
+
+    await seedDemoData(db, { language: "en", timeZone: "Asia/Jerusalem", now: new Date(2026, 10, 27, 12) });
+
+    assert.equal(await isDatabaseEmpty(db), false, "a seeded database is never seeded again");
+    const settings = await getSettings(db);
+    assert.equal(settings.appLanguage, null, "keeps following the device language");
+    assert.match(settings.onboardingCompletedAt ?? "", /^2026-11-27T/);
+
+    const profiles = await listProfiles(db);
+    assert.deepEqual(profiles.map((profile) => profile.job.name).sort(), ["Café Aroma", "Evening bar"]);
+    const main = profiles.find((profile) => profile.job.name === "Café Aroma");
+    assert.equal(settings.defaultJobId, main?.job.id, "the café is the active profile");
+
+    const thisMonth = await loadPeriodReport(db, "2026-11");
+    const lastMonth = await loadPeriodReport(db, "2026-10");
+    assert.ok(thisMonth.shiftCount > 10 && lastMonth.shiftCount > 10);
+    assert.ok(thisMonth.shifts.every((item) => item.shift.endAt && new Date(item.shift.endAt) <= new Date(2026, 10, 27, 12)));
+    assert.equal(lastMonth.paidDays.length, 2);
+    assert.ok(lastMonth.overtimeMinutes > 0 && lastMonth.payslip.net > 0);
+    assert.equal(lastMonth.shifts.some((item) => item.shift.label === "Bar night"), false, "reports price only the active profile");
+
+    assert.equal((await listShiftTemplates(db, main?.job.id)).length, 2);
+    assert.equal((await getNextPlannedShift(db, "2026-11-28"))?.date, "2026-11-29");
+  });
+
+  it("is written in the device language", async () => {
+    const db = await createTestDatabase();
+    await seedDemoData(db, { language: "he", timeZone: "Asia/Jerusalem", now: new Date(2026, 10, 27, 12) });
+    assert.ok((await listJobs(db)).some((job) => job.name === "קפה ארומה"));
   });
 });
